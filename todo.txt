@@ -1,0 +1,9 @@
+* read the code to review if the queue is properly managed and if the UI state is proprely handled as well. Then simplify.
+* make the UI a bit nicer, add timers and loaders, (ex; refresh cluster in 2s)
+* add a stepper to the UI instead of our radio buttons
+* add an export button to export the inputs and the outputs of automatic hash generation and submitting, make the input and 
+  output files be seperate this way the teacher can inject the inputs to his program and check if the outputs match
+* implement the CI using gitlab tool chain.
+
+* review the code, simplify and simplify! 
+
