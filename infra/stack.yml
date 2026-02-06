@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  api_backend:
+    image: md5-swarm-backend:latest
+    build:
+      context: ../backend
+    ports:
+      - "8080:8080"
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - DOCKER_SOCKET=/var/run/docker.sock
+      - WORKER_SERVICE_NAME=hash_worker
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - md5_net
+
+  hash_worker:
+    image: md5-swarm-worker:latest
+    build:
+      context: ../worker
+    deploy:
+      mode: replicated
+      replicas: 2
+    environment:
+      - REDIS_URL=redis://redis:6379
+    networks:
+      - md5_net
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - md5_net
+
+  frontend:
+    image: md5-swarm-frontend:latest
+    build:
+      context: ../frontend
+    ports:
+      - "5173:80"
+    networks:
+      - md5_net
+
+networks:
+  md5_net:
+    driver: overlay
+
