@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import CryptoJS from "crypto-js";
 
 const MODES = {
   gentle: 5000,
@@ -7,7 +8,11 @@ const MODES = {
 };
 
 async function apiRequest(path, options = {}) {
-  const res = await fetch(`/api${path}`, {
+  console.log("API_URL: ", import.meta.env.VITE_API_URL);
+  console.log("path: ", path);
+  console.log("options: ", options);
+  
+  const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8080"}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
@@ -72,33 +77,25 @@ function App() {
 
   // Envoi auto de hash aléatoires selon le mode
   useEffect(() => {
+    console.log("autoRunning: ", autoRunning);
+    console.log("mode: ", mode);
     if (!autoRunning) return;
   
     const delay = MODES[mode] || MODES.normal;
   
     const interval = setInterval(async () => {
-  
       const randomText = Math.random().toString(36).slice(2, 8);
-      const encoder = new TextEncoder();
-      const data = encoder.encode(randomText);
-      const digest = await window.crypto.subtle.digest("MD5", data).catch(() => null);
-  
-      if (!digest) return;
-  
-      const hashArray = Array.from(new Uint8Array(digest));
-      const hash = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-
+      const hash = CryptoJS.MD5(randomText).toString(CryptoJS.enc.Hex);
+      console.log("auto send", delay, hash);
       try {
         const res = await apiRequest("/hash/manual", {
           method: "POST",
           body: JSON.stringify({ hash }),
         });
         setJobs((prev) => [...prev, { id: res.id, hash }]);
-  
       } catch (e) {
         console.error("auto send error", e);
       }
-  
     }, delay);
   
     return () => clearInterval(interval);
@@ -160,7 +157,7 @@ function App() {
                 checked={mode === "gentle"}
                 onChange={() => setMode("gentle")}
               />
-              {" "}Gentil (toutes les 5s)
+              Gentil (toutes les 5s)
             </label>
             <br />
             <label>
@@ -171,7 +168,7 @@ function App() {
                 checked={mode === "normal"}
                 onChange={() => setMode("normal")}
               />
-              {" "}Normal (toutes les 2s)
+              Normal (toutes les 2s)
             </label>
             <br />
             <label>
@@ -182,7 +179,7 @@ function App() {
                 checked={mode === "aggressive"}
                 onChange={() => setMode("aggressive")}
               />
-              {" "}Agressif (toutes les 500ms)
+              Agressif (toutes les 500ms)
             </label>
           </div>
           <button
