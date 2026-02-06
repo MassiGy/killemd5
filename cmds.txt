@@ -1,0 +1,9 @@
+
+   docker swarm leave --force
+   docker swarm init --advertise-addr 10.67.138.118
+
+   docker build -t md5-swarm-backend:latest ./backend
+   docker build -t md5-swarm-worker:latest ./worker
+   docker build -t md5-swarm-frontend:latest ./frontend
+
+   docker stack deploy -c infra/stack.yml md5
