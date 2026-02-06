@@ -10,7 +10,14 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - DOCKER_SOCKET=/var/run/docker.sock
-      - WORKER_SERVICE_NAME=hash_worker
+      - WORKER_SERVICE_NAME=md5_hash_worker
+      # Scaler (auto-scale workers from queue size)
+      - SCALER_ENABLED=true
+      - SCALER_INTERVAL_MS=10000
+      - SCALER_MIN_REPLICAS=1
+      - SCALER_MAX_REPLICAS=10
+      - SCALER_SCALE_UP_WHEN_JOBS_ABOVE=5
+      - SCALER_SCALE_DOWN_WHEN_JOBS_BELOW=3
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
@@ -39,6 +46,8 @@ services:
       context: ../frontend
     ports:
       - "5173:80"
+    environment:
+      - API_URL=http://localhost:8080
     networks:
       - md5_net
 
