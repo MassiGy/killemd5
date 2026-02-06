@@ -1,0 +1,20 @@
+{
+  "name": "md5-swarm-backend",
+  "version": "0.1.0",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "test": "node tests/sample.test.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "dockerode": "^4.0.2",
+    "express": "^4.21.2",
+    "ioredis": "^5.4.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}
