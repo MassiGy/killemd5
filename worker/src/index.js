@@ -33,13 +33,16 @@ async function bruteforce(hash) {
 }
 
 async function processJobs() {
+  let job;
   while (true) {
+    job = null;
     try {
       const res = await redis.brpop("jobs:pending", 0);
       if (!res) continue;
 
       const [, payload] = res;
-      const job = JSON.parse(payload);
+      job = JSON.parse(payload);
+      await redis.sadd("jobs:in_progress", job.id);
 
       const result = await bruteforce(job.hash);
 
@@ -58,11 +61,32 @@ async function processJobs() {
         job.id,
         JSON.stringify({ status: "done" })
       );
+      await redis.srem("jobs:in_progress", job.id);
 
       console.log(`Job ${job.id} processed, found=${result.found}`);
     } catch (err) {
       console.error("Worker error:", err);
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (job?.id) {
+        await redis.hset(
+          "jobs:results",
+          job.id,
+          JSON.stringify({
+            id: job.id,
+            hash: job.hash,
+            found: false,
+            plaintext: null,
+            error: true,
+            completedAt: Date.now(),
+          })
+        );
+        await redis.hset(
+          "jobs:status",
+          job.id,
+          JSON.stringify({ status: "failed" })
+        );
+        await redis.srem("jobs:in_progress", job.id);
+      }
+      console.log(`Job ${job?.id ?? "?"} failed (error)`);
     }
   }
 }

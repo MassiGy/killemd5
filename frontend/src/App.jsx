@@ -11,7 +11,7 @@ async function apiRequest(path, options = {}) {
   console.log("API_URL: ", import.meta.env.VITE_API_URL);
   console.log("path: ", path);
   console.log("options: ", options);
-  
+
   const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8080"}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
@@ -46,47 +46,74 @@ function App() {
     }
   };
 
-  // Polling des résultats pour les jobs connus
   useEffect(() => {
-    let cancelled = false;
-    async function poll() {
-      if (jobs.length === 0) return;
-      try {
-        const updated = await Promise.all(
-          jobs.map(async (job) => {
+    const poll = async () => {
+      // We use a functional update to peek at the latest jobs without 
+      // needing jobs in the dependency array
+      setJobs(currentJobs => {
+        const pendingJobs = currentJobs.filter(j => !j.result);
+        
+        // If nothing to poll, return existing state to avoid re-render
+        if (pendingJobs.length === 0) return currentJobs;
+  
+        // Trigger the API calls
+        Promise.all(
+          currentJobs.map(async (job) => {
             if (job.result) return job;
             try {
               const res = await apiRequest(`/hash/${job.id}`);
-              return { ...job, result: res };
+              return res.status === "processing" ? job : { ...job, result: res };
             } catch {
               return job;
             }
           })
-        );
-        if (!cancelled) setJobs(updated);
+        ).then(updatedResults => {
+          // Only update if something actually changed to prevent infinite loops
+          setJobs(updatedResults);
+        });
+  
+        return currentJobs; // Return current state while waiting for Promise
+      });
+    };
+  
+    const pollId = setInterval(poll, 2000);
+    return () => clearInterval(pollId);
+  }, []);
+
+  useEffect(() => {
+    // Monitoring cluster
+    async function pollCluster() {
+      try {
+        const state = await apiRequest("/cluster/state");
+        setClusterState(state);
       } catch (e) {
-        console.error("poll error", e);
+        console.error("cluster state error", e);
       }
     }
-    const id = setInterval(poll, 2000);
+
+    pollCluster();
+    let pollClusterId = setInterval(pollCluster, 5000);
+
     return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, [jobs]);
+      clearInterval(pollClusterId)
+    }
+  }, [])
+
 
   // Envoi auto de hash aléatoires selon le mode
   useEffect(() => {
     console.log("autoRunning: ", autoRunning);
     console.log("mode: ", mode);
     if (!autoRunning) return;
-  
+
     const delay = MODES[mode] || MODES.normal;
-  
+
     const interval = setInterval(async () => {
-      const randomText = Math.random().toString(36).slice(2, 8);
+      const randomText = Math.random().toString(36).slice(2, 6);
       const hash = CryptoJS.MD5(randomText).toString(CryptoJS.enc.Hex);
+
       console.log("auto send", delay, hash);
+
       try {
         const res = await apiRequest("/hash/manual", {
           method: "POST",
@@ -97,33 +124,12 @@ function App() {
         console.error("auto send error", e);
       }
     }, delay);
-  
+
     return () => clearInterval(interval);
-  
+
   }, [autoRunning, mode]);
 
-  // Monitoring cluster
-  useEffect(() => {
-    let cancelled = false;
-    
-    async function pollCluster() {
-      try {
-        const state = await apiRequest("/cluster/state");
-        if (!cancelled) setClusterState(state);
-      } catch (e) {
-        console.error("cluster state error", e);
-      }
-    }
-    pollCluster();
-    
-    const id = setInterval(pollCluster, 5000);
-    
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  
-  }, []);
+
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", padding: "1.5rem", maxWidth: 900, margin: "0 auto" }}>

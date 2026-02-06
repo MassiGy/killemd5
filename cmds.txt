@@ -7,3 +7,7 @@
    docker build -t md5-swarm-frontend:latest ./frontend
 
    docker stack deploy -c infra/stack.yml md5
+   docker stack services md5
+
+
+   docker service logs service_id

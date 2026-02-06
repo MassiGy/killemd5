@@ -16,7 +16,10 @@ let intervalId = null;
 
 async function evaluate(docker, redis) {
   try {
-    const pendingCount = await redis.llen("jobs:pending");
+    const [pendingCount, inProgressCount] = await Promise.all([
+      redis.llen("jobs:pending"),
+      redis.scard("jobs:in_progress"),
+    ]);
 
     let services;
     try {
@@ -42,11 +45,14 @@ async function evaluate(docker, redis) {
 
     if (pendingCount >= SCALER_SCALE_UP_WHEN_JOBS_ABOVE) {
       desired = Math.min(SCALER_MAX_REPLICAS, current + 1);
-    } else if (pendingCount <= SCALER_SCALE_DOWN_WHEN_JOBS_BELOW) {
+    } else if (
+      pendingCount <= SCALER_SCALE_DOWN_WHEN_JOBS_BELOW &&
+      inProgressCount === 0
+    ) {
       desired = Math.max(SCALER_MIN_REPLICAS, current - 1);
     }
 
-    if(desired === -1)  return; // value did not change, so no todo
+    if (desired === -1) return;
 
     const result = await scaleToReplicas(docker, workerServiceName, desired);
 
