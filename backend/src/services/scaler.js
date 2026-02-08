@@ -1,9 +1,6 @@
-import Docker from "dockerode";
-import Redis from "ioredis";
 import { scaleToReplicas } from "./clusterService.js";
+import { docker, redis } from "../clients.js";
 import {
-  DOCKER_SOCKET,
-  REDIS_URL,
   WORKER_SERVICE_NAME,
   REDIS_KEYS,
   SCALER_INTERVAL_MS,
@@ -79,10 +76,7 @@ export function startScaler() {
     console.log("Scaler: already started");
     return;
   }
- 
-  const redis = new Redis(REDIS_URL);
-  const docker = new Docker({ socketPath: DOCKER_SOCKET });
-  
+
   intervalId = setInterval(() => evaluate(docker, redis), SCALER_INTERVAL_MS);
   
   console.log(`Scaler: started (interval ${SCALER_INTERVAL_MS}ms, min=${SCALER_MIN_REPLICAS}, max=${SCALER_MAX_REPLICAS})`);

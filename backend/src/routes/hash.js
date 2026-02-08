@@ -1,10 +1,9 @@
 import express from "express";
-import Redis from "ioredis";
 import { v4 as uuidv4 } from "uuid";
-import { REDIS_URL, REDIS_KEYS } from "../config.js";
+import { REDIS_KEYS } from "../config.js";
+import { redis } from "../clients.js";
 
 const router = express.Router();
-const redis = new Redis(REDIS_URL);
 
 // POST /hash/manual - queing the hash to be bruteforced by the worker
 router.post("/manual", async (req, res) => {

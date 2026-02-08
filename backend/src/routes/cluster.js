@@ -1,11 +1,8 @@
 import express from "express";
-import Docker from "dockerode";
-import Redis from "ioredis";
-import { DOCKER_SOCKET, REDIS_URL, WORKER_SERVICE_NAME, REDIS_KEYS } from "../config.js";
+import { WORKER_SERVICE_NAME, REDIS_KEYS } from "../config.js";
+import { docker, redis } from "../clients.js";
 
 const router = express.Router();
-const docker = new Docker({ socketPath: DOCKER_SOCKET });
-const redis = new Redis(REDIS_URL);
 
 // GET /cluster/state - état simple du cluster
 router.get("/state", async (req, res) => {
