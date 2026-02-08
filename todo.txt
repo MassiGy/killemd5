@@ -1,9 +1,18 @@
 * read the code to review if the queue is properly managed and if the UI state is proprely handled as well. Then simplify.
-* make the UI a bit nicer, add timers and loaders, (ex; refresh cluster in 2s)
+* centralize the constants, and export them rather then redeclaring them on every file
+* make the scaler work with loads rather then hard numerical value based thresholds (scale if 4 jobs
+per worker rather then scale if pending_jobs_count > 5)
+* make the UI a bit nicer, add timers and loaders, (ex; add the text "refreshing the cluster state
+in 2seconds" to the view)
+* change the 404 status code to 200 with a body informing the frontend that the job is currently on
+wait, this will remove the noise from the frontend consle, (update the /hash/:id)
 * add a stepper to the UI instead of our radio buttons
 * add an export button to export the inputs and the outputs of automatic hash generation and submitting, make the input and 
   output files be seperate this way the teacher can inject the inputs to his program and check if the outputs match
 * implement the CI using gitlab tool chain.
+
+* review how we use async/await, and if we do really need those awaits everywhere ?
+* see what the jobs:status redis channel used for.
 
 * review the code, simplify and simplify! 
 
