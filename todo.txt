@@ -6,9 +6,6 @@ in 2seconds" to the view)
 * add an export button to export the inputs and the outputs of automatic hash generation and submitting, make the input and 
   output files be seperate this way the teacher can inject the inputs to his program and check if the outputs match
 
-* make the scaler work with loads rather then hard numerical value based thresholds (scale if 4 jobs
-per worker rather then scale if pending_jobs_count > 5)
-
 * implement the CI using gitlab tool chain.
 
 * review how we use async/await, and if we do really need those awaits everywhere ?
