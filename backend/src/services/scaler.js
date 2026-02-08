@@ -6,8 +6,8 @@ import {
   SCALER_INTERVAL_MS,
   SCALER_MIN_REPLICAS,
   SCALER_MAX_REPLICAS,
-  SCALER_SCALE_UP_WHEN_JOBS_ABOVE,
-  SCALER_SCALE_DOWN_WHEN_JOBS_BELOW,
+  SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE,
+  SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW,
 } from "../config.js";
 
 let intervalId = null;
@@ -45,13 +45,16 @@ async function evaluate(docker, redis) {
       current = workerServiceInfo.Spec.Mode.Replicated.Replicas ?? 0;
     }
 
+    // set lower bound to 1 to avoid div/0
+    const effectiveWorkers = Math.max(1, current);
+    const jobsPerWorker = pendingCount / effectiveWorkers;
+
     let desired = -1;
 
-    if (pendingCount >= SCALER_SCALE_UP_WHEN_JOBS_ABOVE) {
+    if (jobsPerWorker >= SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE) {
       desired = Math.min(SCALER_MAX_REPLICAS, current + 1);
-    
     } else if (
-      pendingCount <= SCALER_SCALE_DOWN_WHEN_JOBS_BELOW &&
+      jobsPerWorker <= SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW &&
       inProgressCount === 0
     ) {
       desired = Math.max(SCALER_MIN_REPLICAS, current - 1);
@@ -62,7 +65,7 @@ async function evaluate(docker, redis) {
     const result = await scaleToReplicas(docker, workerServiceInfo, desired);
 
     if (result.ok) {
-      console.log(`Scaler: scaled workers from ${current} to ${desired} (pending jobs: ${pendingCount})`);
+      console.log(`Scaler: scaled workers from ${current} to ${desired} (pending: ${pendingCount}, jobs/worker: ${jobsPerWorker.toFixed(1)})`);
     } else {
       console.warn("Scaler: scale failed", result.reason, result.error || "");
     }
