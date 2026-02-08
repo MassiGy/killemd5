@@ -2,10 +2,23 @@ import React, { useEffect, useState } from "react";
 import CryptoJS from "crypto-js";
 
 const MODES = {
-//mode: delay(ms)
-  gentle: 5000,
-  normal: 2000,
+  veryGentle: 5000,   // nice for quick debugging
+  gentle: 3000,
+  normal: 1500,
+  fast: 1000,
   aggressive: 500,
+  veryAggressive: 250,
+};
+
+const MODE_KEYS = ["veryGentle", "gentle", "normal", "fast", "aggressive", "veryAggressive"];
+const intervalLabel = (ms) => (ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`);
+const MODE_LABELS = {
+  veryGentle: `Très gentil (${intervalLabel(MODES.veryGentle)})`,
+  gentle: `Gentil (${intervalLabel(MODES.gentle)})`,
+  normal: `Normal (${intervalLabel(MODES.normal)})`,
+  fast: `Rapide (${intervalLabel(MODES.fast)})`,
+  aggressive: `Agressif (${intervalLabel(MODES.aggressive)})`,
+  veryAggressive: `Très agressif (${intervalLabel(MODES.veryAggressive)})`,
 };
 
 async function apiRequest(path, options = {}) {
@@ -22,7 +35,10 @@ async function apiRequest(path, options = {}) {
 
 function App() {
   const [hashInput, setHashInput] = useState("");
-  const [mode, setMode] = useState("gentle");
+  
+  const [modeStep, setModeStep] = useState(2); // default: normal (2s)
+  const mode = MODE_KEYS[modeStep];
+  
   const [autoRunning, setAutoRunning] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [clusterState, setClusterState] = useState(null);
@@ -151,40 +167,65 @@ function App() {
 
       <section style={{ marginBottom: "1.5rem" }}>
         <h2>Mode automatique</h2>
-        <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
-          <div>
-            <label>
-              <input
-                type="radio"
-                name="mode"
-                value="gentle"
-                checked={mode === "gentle"}
-                onChange={() => setMode("gentle")}
-              />
-              Gentil (toutes les 5s)
-            </label>
-            <br />
-            <label>
-              <input
-                type="radio"
-                name="mode"
-                value="normal"
-                checked={mode === "normal"}
-                onChange={() => setMode("normal")}
-              />
-              Normal (toutes les 2s)
-            </label>
-            <br />
-            <label>
-              <input
-                type="radio"
-                name="mode"
-                value="aggressive"
-                checked={mode === "aggressive"}
-                onChange={() => setMode("aggressive")}
-              />
-              Agressif (toutes les 500ms)
-            </label>
+        <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              border: "1px solid #ccc",
+              borderRadius: "6px",
+              padding: "0.25rem",
+              background: "#f9f9f9",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setModeStep((s) => Math.max(0, s - 1))}
+              disabled={modeStep === 0}
+              aria-label="Mode plus lent"
+              style={{
+                width: 36,
+                height: 36,
+                fontSize: "1.25rem",
+                lineHeight: 1,
+                border: "1px solid #ccc",
+                borderRadius: "4px",
+                background: modeStep === 0 ? "#eee" : "#fff",
+                cursor: modeStep === 0 ? "not-allowed" : "pointer",
+                color: modeStep === 0 ? "#999" : "#333",
+              }}
+            >
+              −
+            </button>
+            <span
+              style={{
+                minWidth: 220,
+                textAlign: "center",
+                fontWeight: 500,
+              }}
+            >
+              {MODE_LABELS[mode]}
+            </span>
+            <button
+              type="button"
+              onClick={() => setModeStep((s) => Math.min(MODE_KEYS.length - 1, s + 1))}
+              disabled={modeStep === MODE_KEYS.length - 1}
+              aria-label="Mode plus rapide"
+              style={{
+                width: 36,
+                height: 36,
+                fontSize: "1.25rem",
+                lineHeight: 1,
+                border: "1px solid #ccc",
+                borderRadius: "4px",
+                background: modeStep === MODE_KEYS.length - 1 ? "#eee" : "#fff",
+                cursor: modeStep === MODE_KEYS.length - 1 ? "not-allowed" : "pointer",
+                color: modeStep === MODE_KEYS.length - 1 ? "#999" : "#333",
+              }}
+            >
+              +
+            </button>
           </div>
           <button
             onClick={() => setAutoRunning((v) => !v)}
