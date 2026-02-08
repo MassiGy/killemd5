@@ -1,16 +1,17 @@
 import Docker from "dockerode";
 import Redis from "ioredis";
 import { scaleToReplicas } from "./clusterService.js";
-
-const dockerSocketPath = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
-const redisUrl = process.env.REDIS_URL || "redis://redis:6379";
-const workerServiceName = process.env.WORKER_SERVICE_NAME || "md5_hash_worker";
-
-const SCALER_INTERVAL_MS = Number(process.env.SCALER_INTERVAL_MS) || 10000;
-const SCALER_MIN_REPLICAS = Number(process.env.SCALER_MIN_REPLICAS) || 1;
-const SCALER_MAX_REPLICAS = Number(process.env.SCALER_MAX_REPLICAS) || 10;
-const SCALER_SCALE_UP_WHEN_JOBS_ABOVE = Number(process.env.SCALER_SCALE_UP_WHEN_JOBS_ABOVE) || 5;
-const SCALER_SCALE_DOWN_WHEN_JOBS_BELOW = Number(process.env.SCALER_SCALE_DOWN_WHEN_JOBS_BELOW) || 3;
+import {
+  DOCKER_SOCKET,
+  REDIS_URL,
+  WORKER_SERVICE_NAME,
+  REDIS_KEYS,
+  SCALER_INTERVAL_MS,
+  SCALER_MIN_REPLICAS,
+  SCALER_MAX_REPLICAS,
+  SCALER_SCALE_UP_WHEN_JOBS_ABOVE,
+  SCALER_SCALE_DOWN_WHEN_JOBS_BELOW,
+} from "../config.js";
 
 let intervalId = null;
 
@@ -18,8 +19,8 @@ let intervalId = null;
 async function evaluate(docker, redis) {
   try {
     const [pendingCount, inProgressCount] = await Promise.all([
-      redis.llen("jobs:pending"),
-      redis.scard("jobs:in_progress"),
+      redis.llen(REDIS_KEYS.JOBS_PENDING),
+      redis.scard(REDIS_KEYS.JOBS_IN_PROGRESS),
     ]);
 
     let services;
@@ -34,7 +35,7 @@ async function evaluate(docker, redis) {
     }
 
     const workerServiceInfo = services.find(
-      (s) => s.Spec && s.Spec.Name === workerServiceName
+      (s) => s.Spec && s.Spec.Name === WORKER_SERVICE_NAME
     );
 
     if (!workerServiceInfo) {
@@ -79,8 +80,8 @@ export function startScaler() {
     return;
   }
  
-  const redis = new Redis(redisUrl);
-  const docker = new Docker({ socketPath: dockerSocketPath });
+  const redis = new Redis(REDIS_URL);
+  const docker = new Docker({ socketPath: DOCKER_SOCKET });
   
   intervalId = setInterval(() => evaluate(docker, redis), SCALER_INTERVAL_MS);
   

@@ -3,9 +3,9 @@ import cors from "cors";
 import hashRouter from "./routes/hash.js";
 import clusterRouter from "./routes/cluster.js";
 import { startScaler } from "./services/scaler.js";
+import { PORT, SCALER_ENABLED } from "./config.js";
 
 const app = express();
-const port = process.env.PORT || 8080;
 
 /**
  * @todo:
@@ -27,9 +27,9 @@ app.get("/health", (req, res) => {
 app.use("/hash", hashRouter);
 app.use("/cluster", clusterRouter);
 
-app.listen(port, () => {
-  console.log(`Backend API listening on port ${port}`);
-  if (process.env.SCALER_ENABLED === "true") {
+app.listen(PORT, () => {
+  console.log(`Backend API listening on port ${PORT}`);
+  if (SCALER_ENABLED) {
     startScaler();
   }
 });
