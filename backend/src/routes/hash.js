@@ -35,7 +35,8 @@ router.get("/:id", async (req, res) => {
   const raw = await redis.hget("jobs:results", id);
   
   if (!raw) {
-    return res.status(404).json({ error: "result not found" });
+    const jobStatus = await redis.hget("jobs:status", id);
+    return res.status(200).json(JSON.parse(jobStatus));
   }
 
   return res.json(JSON.parse(raw));

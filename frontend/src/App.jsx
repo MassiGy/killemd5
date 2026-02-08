@@ -2,16 +2,13 @@ import React, { useEffect, useState } from "react";
 import CryptoJS from "crypto-js";
 
 const MODES = {
+//mode: delay(ms)
   gentle: 5000,
   normal: 2000,
   aggressive: 500,
 };
 
 async function apiRequest(path, options = {}) {
-  console.log("API_URL: ", import.meta.env.VITE_API_URL);
-  console.log("path: ", path);
-  console.log("options: ", options);
-
   const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8080"}${path}`, {
     headers: { "Content-Type": "application/json" },
     ...options,
@@ -30,7 +27,6 @@ function App() {
   const [jobs, setJobs] = useState([]);
   const [clusterState, setClusterState] = useState(null);
 
-  // Envoi manuel
   const sendManual = async () => {
     if (!hashInput) return;
     try {
@@ -59,10 +55,15 @@ function App() {
         // Trigger the API calls
         Promise.all(
           currentJobs.map(async (job) => {
+
+            // if the job obj already has a result key
+            // then skip
             if (job.result) return job;
+
+            // otherwise, request the backend
             try {
               const res = await apiRequest(`/hash/${job.id}`);
-              return res.status === "processing" ? job : { ...job, result: res };
+              return res.status === "queued" ? job : { ...job, result: res };
             } catch {
               return job;
             }
@@ -102,8 +103,7 @@ function App() {
 
   // Envoi auto de hash aléatoires selon le mode
   useEffect(() => {
-    console.log("autoRunning: ", autoRunning);
-    console.log("mode: ", mode);
+
     if (!autoRunning) return;
 
     const delay = MODES[mode] || MODES.normal;
@@ -111,8 +111,6 @@ function App() {
     const interval = setInterval(async () => {
       const randomText = Math.random().toString(36).slice(2, 6);
       const hash = CryptoJS.MD5(randomText).toString(CryptoJS.enc.Hex);
-
-      console.log("auto send", delay, hash);
 
       try {
         const res = await apiRequest("/hash/manual", {
