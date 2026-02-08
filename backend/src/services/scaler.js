@@ -14,6 +14,7 @@ const SCALER_SCALE_DOWN_WHEN_JOBS_BELOW = Number(process.env.SCALER_SCALE_DOWN_W
 
 let intervalId = null;
 
+// this will evaluate the current load, and decide if we need to scale up or down
 async function evaluate(docker, redis) {
   try {
     const [pendingCount, inProgressCount] = await Promise.all([
@@ -32,19 +33,25 @@ async function evaluate(docker, redis) {
       throw err;
     }
 
-    const workerService = services.find(
+    const workerServiceInfo = services.find(
       (s) => s.Spec && s.Spec.Name === workerServiceName
     );
 
+    if (!workerServiceInfo) {
+      console.warn("Scaler: scale failed, service_not_found.");
+      return;
+    }
+
     let current = 0;
-    if (workerService?.Spec?.Mode?.Replicated != null) {
-      current = workerService.Spec.Mode.Replicated.Replicas ?? 0;
+    if (workerServiceInfo?.Spec?.Mode?.Replicated != null) {
+      current = workerServiceInfo.Spec.Mode.Replicated.Replicas ?? 0;
     }
 
     let desired = -1;
 
     if (pendingCount >= SCALER_SCALE_UP_WHEN_JOBS_ABOVE) {
       desired = Math.min(SCALER_MAX_REPLICAS, current + 1);
+    
     } else if (
       pendingCount <= SCALER_SCALE_DOWN_WHEN_JOBS_BELOW &&
       inProgressCount === 0
@@ -54,7 +61,7 @@ async function evaluate(docker, redis) {
 
     if (desired === -1) return;
 
-    const result = await scaleToReplicas(docker, workerServiceName, desired);
+    const result = await scaleToReplicas(docker, workerServiceInfo, desired);
 
     if (result.ok) {
       console.log(`Scaler: scaled workers from ${current} to ${desired} (pending jobs: ${pendingCount})`);
