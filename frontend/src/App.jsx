@@ -143,7 +143,31 @@ function App() {
 
   }, [autoRunning, mode]);
 
+  const downloadBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
+  const handleExport = () => {
+    if (jobs.length === 0) {
+      alert("Aucun job à exporter.");
+      return;
+    }
+    const inputsContent = jobs.map((j) => j.hash).join("\n");
+    const outputsContent = jobs
+      .map((j) => {
+        if (!j.result) return "PENDING";
+        return j.result.found ? j.result.plaintext : "NOT_FOUND";
+      })
+      .join("\n");
+    const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
+    downloadBlob(new Blob([inputsContent], { type: "text/plain" }), `export_inputs_${ts}.txt`);
+    downloadBlob(new Blob([outputsContent], { type: "text/plain" }), `export_outputs_${ts}.txt`);
+  };
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", padding: "1.5rem", maxWidth: 900, margin: "0 auto" }}>
@@ -292,6 +316,19 @@ function App() {
 
       <section>
         <h2>Résultats</h2>
+        {jobs.length > 0 && (
+          <div style={{ marginBottom: "1rem" }}>
+            <button
+              onClick={handleExport}
+              style={{ padding: "0.5rem 1rem" }}
+            >
+              Exporter (inputs + outputs)
+            </button>
+            <span style={{ marginLeft: "0.5rem", fontSize: "0.9rem", color: "#666" }}>
+              Télécharge deux fichiers : hashes (inputs) et résultats (outputs), un élément par ligne, même ordre.
+            </span>
+          </div>
+        )}
         {jobs.length === 0 ? (
           <p>Aucun job pour le moment.</p>
         ) : (
