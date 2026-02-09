@@ -17,19 +17,3 @@ build-and-test:
     - cd ../frontend && npm ci && npm run build
   coverage: '/all files\s+\|\s+(\d+\.\d+)\s+\|/'
 
-# Build Docker images (runs after test stage passes)
-docker-build:
-  stage: docker
-  image: docker:24
-  services:
-    - name: docker:24-dind
-      command: ["--tls=false"]              # disable TLS in dind for simplicity
-  variables:
-    DOCKER_HOST: tcp://docker:2375          # point CLI to the dind service
-    DOCKER_TLS_CERTDIR: ""                  # disable TLS expectation
-  before_script:
-    - until docker info 2>/dev/null; do echo "Waiting for Docker..."; sleep 1; done
-  script:
-    - docker build -t md5-swarm-backend:ci ./backend
-    - docker build -t md5-swarm-worker:ci ./worker
-    - docker build -t md5-swarm-frontend:ci ./frontend
