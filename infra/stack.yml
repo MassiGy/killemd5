@@ -5,6 +5,9 @@ services:
     image: md5-swarm-backend:latest
     build:
       context: ../backend
+    depends_on:
+      - redis
+      - hash_worker
     ports:
       - "8080:8080"
     environment:
@@ -27,6 +30,8 @@ services:
     image: md5-swarm-worker:latest
     build:
       context: ../worker
+    depends_on:
+      - redis
     deploy:
       mode: replicated
       replicas: 2
@@ -44,6 +49,8 @@ services:
     image: md5-swarm-frontend:latest
     build:
       context: ../frontend
+    depends_on:
+      - api_backend
     ports:
       - "5173:80"
     environment:
