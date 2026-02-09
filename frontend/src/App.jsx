@@ -12,6 +12,10 @@ const MODES = {
 
 const MODE_KEYS = ["veryGentle", "gentle", "normal", "fast", "aggressive", "veryAggressive"];
 const intervalLabel = (ms) => (ms >= 1000 ? `${ms / 1000}s` : `${ms}ms`);
+
+const CLUSTER_POLL_INTERVAL_MS = 5000;
+const CLUSTER_COUNTDOWN_SECS = Math.ceil(CLUSTER_POLL_INTERVAL_MS / 1000);  // for good animation/UX
+
 const MODE_LABELS = {
   veryGentle: `Très gentil (${intervalLabel(MODES.veryGentle)})`,
   gentle: `Gentil (${intervalLabel(MODES.gentle)})`,
@@ -42,9 +46,14 @@ function App() {
   const [autoRunning, setAutoRunning] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [clusterState, setClusterState] = useState(null);
+ 
+  // for good UX/annimations
+  const [clusterCountdown, setClusterCountdown] = useState(CLUSTER_COUNTDOWN_SECS);
+  const [sendingHash, setSendingHash] = useState(false);
 
   const sendManual = async () => {
     if (!hashInput) return;
+    setSendingHash(true);
     try {
       const data = await apiRequest("/hash/manual", {
         method: "POST",
@@ -55,6 +64,8 @@ function App() {
     } catch (e) {
       console.error(e);
       alert("Erreur lors de l'envoi du hash");
+    } finally {
+      setSendingHash(false);
     }
   };
 
@@ -98,23 +109,31 @@ function App() {
   }, []);
 
   useEffect(() => {
-    // Monitoring cluster
     async function pollCluster() {
       try {
         const state = await apiRequest("/cluster/state");
         setClusterState(state);
+        setClusterCountdown(CLUSTER_COUNTDOWN_SECS);
       } catch (e) {
         console.error("cluster state error", e);
       }
     }
 
     pollCluster();
-    let pollClusterId = setInterval(pollCluster, 5000);
+    const pollClusterId = setInterval(pollCluster, CLUSTER_POLL_INTERVAL_MS);
+    return () => clearInterval(pollClusterId);
+  }, []);
 
-    return () => {
-      clearInterval(pollClusterId)
-    }
-  }, [])
+  // Countdown display: tick every second (resets to CLUSTER_COUNTDOWN_SECS after 0)
+  useEffect(() => {
+    if (clusterState == null) return;
+  
+    // Update our count down every second.
+    const t = setInterval(() => {
+      setClusterCountdown((c) => (c <= 0 ? CLUSTER_COUNTDOWN_SECS : c - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [clusterState]);
 
 
   // Envoi auto de hash aléatoires selon le mode
@@ -171,26 +190,80 @@ function App() {
 
   return (
     <div style={{ fontFamily: "system-ui, sans-serif", padding: "1.5rem", maxWidth: 900, margin: "0 auto" }}>
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+      `}</style>
       <h1>MD5 Swarm Dashboard</h1>
 
-      <section style={{ marginBottom: "1.5rem" }}>
-        <h2>Envoi manuel de hash MD5</h2>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+      <section
+        style={{
+          marginBottom: "1.5rem",
+          padding: "1.25rem",
+          background: "#fafafa",
+          borderRadius: "8px",
+          border: "1px solid #e8e8e8",
+        }}
+      >
+        <h2 style={{ marginTop: 0, marginBottom: "0.75rem" }}>Envoi manuel de hash MD5</h2>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
           <input
             type="text"
             placeholder="Hash MD5"
             value={hashInput}
             onChange={(e) => setHashInput(e.target.value)}
-            style={{ flex: 1, padding: "0.5rem" }}
+            disabled={sendingHash}
+            style={{
+              flex: 1,
+              padding: "0.5rem 0.75rem",
+              borderRadius: "6px",
+              border: "1px solid #ccc",
+              fontSize: "1rem",
+            }}
           />
-          <button onClick={sendManual} style={{ padding: "0.5rem 1rem" }}>
-            Envoyer
+          <button
+            onClick={sendManual}
+            disabled={sendingHash || !hashInput.trim()}
+            style={{
+              padding: "0.5rem 1rem",
+              borderRadius: "6px",
+              border: "1px solid #333",
+              background: sendingHash ? "#ccc" : "#333",
+              color: "#fff",
+              cursor: sendingHash ? "not-allowed" : "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.5rem",
+            }}
+          >
+            {sendingHash && (
+              <span
+                style={{
+                  width: 14,
+                  height: 14,
+                  border: "2px solid rgba(255,255,255,0.3)",
+                  borderTopColor: "#fff",
+                  borderRadius: "50%",
+                  animation: "spin 0.8s linear infinite",
+                  display: "inline-block",
+                }}
+              />
+            )}
+            {sendingHash ? "Envoi…" : "Envoyer"}
           </button>
         </div>
       </section>
 
-      <section style={{ marginBottom: "1.5rem" }}>
-        <h2>Mode automatique</h2>
+      <section
+        style={{
+          marginBottom: "1.5rem",
+          padding: "1.25rem",
+          background: "#fafafa",
+          borderRadius: "8px",
+          border: "1px solid #e8e8e8",
+        }}
+      >
+        <h2 style={{ marginTop: 0, marginBottom: "0.75rem" }}>Mode automatique</h2>
         <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
           <div
             style={{
@@ -260,23 +333,52 @@ function App() {
         </div>
       </section>
 
-      <section style={{ marginBottom: "1.5rem" }}>
-        <h2>État du cluster</h2>
+      <section
+        style={{
+          marginBottom: "1.5rem",
+          padding: "1.25rem",
+          background: "#fafafa",
+          borderRadius: "8px",
+          border: "1px solid #e8e8e8",
+        }}
+      >
+        <h2 style={{ marginTop: 0, marginBottom: "0.75rem" }}>État du cluster</h2>
         {clusterState ? (
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ display: "flex", gap: "2rem" }}>
+            <div style={{ display: "flex", gap: "2rem", alignItems: "center", flexWrap: "wrap" }}>
               <div>
                 <strong>Jobs en attente :</strong> {clusterState.pendingJobs}
               </div>
               <div>
                 <strong>Workers actifs :</strong> {clusterState.workerReplicas}
               </div>
+              <div
+                style={{
+                  fontSize: "0.95rem",
+                  color: "#555",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-block",
+                    width: "6px",
+                    height: "6px",
+                    borderRadius: "50%",
+                    background: "#22c55e",
+                    animation: "pulse 2s ease-in-out infinite",
+                  }}
+                />
+                Rafraîchissement du cluster dans {clusterCountdown} seconde{clusterCountdown !== 1 ? "s" : ""}
+              </div>
             </div>
             {clusterState.scaler && (
               <div
                 style={{
                   padding: "0.75rem 1rem",
-                  background: "#f5f5f5",
+                  background: "#f0f0f0",
                   borderRadius: "6px",
                   border: "1px solid #e0e0e0",
                 }}
@@ -310,60 +412,104 @@ function App() {
             )}
           </div>
         ) : (
-          <p>Chargement de l'état du cluster…</p>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span
+              style={{
+                width: 20,
+                height: 20,
+                border: "2px solid #e0e0e0",
+                borderTopColor: "#333",
+                borderRadius: "50%",
+                animation: "spin 0.8s linear infinite",
+              }}
+            />
+            <span>Chargement de l'état du cluster…</span>
+          </div>
         )}
       </section>
 
-      <section>
-        <h2>Résultats</h2>
+      <section
+        style={{
+          padding: "1.25rem",
+          background: "#fafafa",
+          borderRadius: "8px",
+          border: "1px solid #e8e8e8",
+        }}
+      >
+        <h2 style={{ marginTop: 0, marginBottom: "0.75rem" }}>Résultats</h2>
         {jobs.length > 0 && (
-          <div style={{ marginBottom: "1rem" }}>
+          <div style={{ marginBottom: "1rem", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" }}>
             <button
               onClick={handleExport}
-              style={{ padding: "0.5rem 1rem" }}
+              style={{
+                padding: "0.5rem 1rem",
+                borderRadius: "6px",
+                border: "1px solid #333",
+                background: "#333",
+                color: "#fff",
+                cursor: "pointer",
+              }}
             >
               Exporter (inputs + outputs)
             </button>
-            <span style={{ marginLeft: "0.5rem", fontSize: "0.9rem", color: "#666" }}>
+            <span style={{ fontSize: "0.95rem", color: "#666" }}>
               Télécharge deux fichiers : hashes (inputs) et résultats (outputs), un élément par ligne, même ordre.
             </span>
+            {jobs.some((j) => !j.result) && (
+              <span style={{ fontSize: "0.95rem", color: "#888", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                <br />
+                <span
+                  style={{
+                    width: "6px",
+                    height: "6px",
+                    borderRadius: "50%",
+                    background: "#f59e0b",
+                    animation: "pulse 2s ease-in-out infinite",
+                    display: "inline-block",
+                  }}
+                />
+                {jobs.filter((j) => !j.result).length} job(s) en cours
+              </span>
+            )}
           </div>
         )}
         {jobs.length === 0 ? (
-          <p>Aucun job pour le moment.</p>
+          <p style={{ color: "#666", margin: 0 }}>Aucun job pour le moment.</p>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>ID</th>
-                <th style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>Hash</th>
-                <th style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>Statut</th>
-                <th style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>Plaintext</th>
-                <th style={{ textAlign: "left", borderBottom: "1px solid #ccc" }}>Temps (ms)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {jobs.map((job) => (
-                <tr key={job.id}>
-                  <td style={{ padding: "0.25rem 0.5rem" }}>{job.id.slice(0, 8)}…</td>
-                  <td style={{ padding: "0.25rem 0.5rem" }}>{job.hash}</td>
-                  <td style={{ padding: "0.25rem 0.5rem" }}>
-                    {job.result
-                      ? job.result.found
-                        ? "Trouvé"
-                        : "Échec"
-                      : "En cours / en file"}
-                  </td>
-                  <td style={{ padding: "0.25rem 0.5rem" }}>
-                    {job.result?.plaintext ?? "-"}
-                  </td>
-                  <td style={{ padding: "0.25rem 0.5rem" }}>
-                    {job.result?.elapsedMs ?? "-"}
-                  </td>
+          <div style={{ overflowX: "auto", borderRadius: "6px", border: "1px solid #e0e0e0" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ background: "#f0f0f0" }}>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>ID</th>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Hash</th>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Statut</th>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Plaintext</th>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Temps (ms)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {jobs.map((job) => (
+                  <tr key={job.id} style={{ background: job.result ? "#fff" : "#fefce8" }}>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>{job.id.slice(0, 8)}…</td>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee", fontFamily: "monospace", fontSize: "0.9rem" }}>{job.hash}</td>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>
+                      {job.result
+                        ? job.result.found
+                          ? "Trouvé"
+                          : "Échec"
+                        : "En cours / en file"}
+                    </td>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>
+                      {job.result?.plaintext ?? "-"}
+                    </td>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>
+                      {job.result?.elapsedMs ?? "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
