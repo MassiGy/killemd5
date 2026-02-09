@@ -15,6 +15,21 @@ Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforce
 - Docker et Docker Swarm initialisé (`docker swarm init`).
 - Node.js (pour le développement local du backend et du frontend).
 
+### Auto-scaling
+
+Un **scaler** tourne dans le processus du backend. Il lit périodiquement la taille de la file Redis (`jobs:pending`) et ajuste le nombre de réplicas du service worker Swarm entre un min et un max configurables. Seuils avec hysteresis : scale up si les jobs en attente dépassent un seuil, scale down s’ils tombent en dessous d’un seuil plus bas.
+
+Variables d’environnement (optionnelles, sur le service `api_backend`) :
+
+| Variable | Défaut | Description |
+|----------|--------|-------------|
+| `SCALER_ENABLED` | `true` | Mettre à `false` pour désactiver le scaler (ex. dev local sans Swarm). |
+| `SCALER_INTERVAL_MS` | `10000` | Période entre deux évaluations (ms). |
+| `SCALER_MIN_REPLICAS` | `1` | Nombre minimum de workers. |
+| `SCALER_MAX_REPLICAS` | `10` | Nombre maximum de workers. |
+| `SCALER_SCALE_UP_WHEN_JOBS_ABOVE` | `5` | Scale up d’un réplica si jobs en attente ≥ cette valeur. |
+| `SCALER_SCALE_DOWN_WHEN_JOBS_BELOW` | `1` | Scale down d’un réplica si jobs en attente ≤ cette valeur. |
+
 ### Démarrage rapide (esquisse)
 
 Les sections suivantes seront complétées au fur et à mesure de l’implémentation :

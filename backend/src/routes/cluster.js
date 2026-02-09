@@ -1,6 +1,7 @@
 import express from "express";
 import Docker from "dockerode";
 import Redis from "ioredis";
+import { scaleToReplicas } from "../services/clusterService.js";
 
 const router = express.Router();
 
@@ -10,6 +11,8 @@ const docker = new Docker({ socketPath: dockerSocketPath });
 const redisUrl = process.env.REDIS_URL || "redis://redis:6379";
 const redis = new Redis(redisUrl);
 
+const workerServiceName = process.env.WORKER_SERVICE_NAME || "md5_hash_worker";
+
 // GET /cluster/state - état simple du cluster
 router.get("/state", async (req, res) => {
   try {
@@ -18,7 +21,6 @@ router.get("/state", async (req, res) => {
       redis.llen("jobs:pending"),
     ]);
 
-    const workerServiceName = process.env.WORKER_SERVICE_NAME || "hash_worker";
     const workerService = services.find(
       (s) => s.Spec && s.Spec.Name === workerServiceName
     );
@@ -50,33 +52,19 @@ router.post("/scale", async (req, res) => {
     return res.status(400).json({ error: "invalid replicas count" });
   }
 
-  try {
-    const workerServiceName = process.env.WORKER_SERVICE_NAME || "hash_worker";
-    const services = await docker.listServices();
-    const serviceInfo = services.find(
-      (s) => s.Spec && s.Spec.Name === workerServiceName
-    );
+  const result = await scaleToReplicas(docker, workerServiceName, desired);
 
-    if (!serviceInfo) {
-      return res.status(404).json({ error: "worker service not found" });
-    }
-
-    const service = docker.getService(serviceInfo.ID);
-    const spec = serviceInfo.Spec;
-    spec.Mode = spec.Mode || {};
-    spec.Mode.Replicated = spec.Mode.Replicated || {};
-    spec.Mode.Replicated.Replicas = desired;
-
-    await service.update({
-      version: serviceInfo.Version.Index,
-      ...spec,
-    });
-
-    res.json({ workerReplicas: desired });
-  } catch (err) {
-    console.error("Error scaling workers", err);
-    res.status(500).json({ error: "failed to scale workers" });
+  if (result.ok) {
+    return res.json({ workerReplicas: result.workerReplicas });
   }
+  if (result.reason === "service_not_found") {
+    return res.status(404).json({ error: "worker service not found" });
+  }
+  if (result.reason === "not_swarm") {
+    return res.status(503).json({ error: "Docker is not in Swarm mode" });
+  }
+  console.error("Error scaling workers", result.error);
+  res.status(500).json({ error: "failed to scale workers" });
 });
 
 export default router;
