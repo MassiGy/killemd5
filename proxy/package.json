@@ -1,0 +1,13 @@
+{
+  "name": "md5-swarm-proxy",
+  "version": "1.0.0",
+  "description": "WebSocket proxy between servuc/hash_extractor tester and md5-swarm backend HTTP API",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}
+
