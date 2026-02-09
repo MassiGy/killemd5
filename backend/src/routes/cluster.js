@@ -1,43 +1,51 @@
 import express from "express";
-import Docker from "dockerode";
-import Redis from "ioredis";
-import { scaleToReplicas } from "../services/clusterService.js";
+import {
+  WORKER_SERVICE_NAME,
+  REDIS_KEYS,
+  SCALER_ENABLED,
+  SCALER_INTERVAL_MS,
+  SCALER_MIN_REPLICAS,
+  SCALER_MAX_REPLICAS,
+  SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE,
+  SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW,
+} from "../config.js";
+import { docker, redis } from "../clients.js";
 
 const router = express.Router();
-
-const dockerSocketPath = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
-const docker = new Docker({ socketPath: dockerSocketPath });
-
-const redisUrl = process.env.REDIS_URL || "redis://redis:6379";
-const redis = new Redis(redisUrl);
-
-const workerServiceName = process.env.WORKER_SERVICE_NAME || "md5_hash_worker";
 
 // GET /cluster/state - état simple du cluster
 router.get("/state", async (req, res) => {
   try {
     const [services, pendingCount] = await Promise.all([
       docker.listServices(),
-      redis.llen("jobs:pending"),
+      redis.llen(REDIS_KEYS.JOBS_PENDING),
     ]);
 
-    const workerService = services.find(
-      (s) => s.Spec && s.Spec.Name === workerServiceName
+    const workerServiceInfo = services.find(
+      (s) => s.Spec && s.Spec.Name === WORKER_SERVICE_NAME
     );
 
     let workerReplicas = 0;
     if (
-      workerService &&
-      workerService.Spec &&
-      workerService.Spec.Mode &&
-      workerService.Spec.Mode.Replicated
+      workerServiceInfo &&
+      workerServiceInfo.Spec &&
+      workerServiceInfo.Spec.Mode &&
+      workerServiceInfo.Spec.Mode.Replicated
     ) {
-      workerReplicas = workerService.Spec.Mode.Replicated.Replicas || 0;
+      workerReplicas = workerServiceInfo.Spec.Mode.Replicated.Replicas || 0;
     }
 
     res.json({
       pendingJobs: pendingCount,
       workerReplicas,
+      scaler: {
+        enabled: SCALER_ENABLED,
+        intervalMs: SCALER_INTERVAL_MS,
+        minReplicas: SCALER_MIN_REPLICAS,
+        maxReplicas: SCALER_MAX_REPLICAS,
+        scaleUpWhenJobsPerWorkerAbove: SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE,
+        scaleDownWhenJobsPerWorkerBelow: SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW,
+      },
     });
   } catch (err) {
     console.error("Error getting cluster state", err);
@@ -45,27 +53,6 @@ router.get("/state", async (req, res) => {
   }
 });
 
-// POST /cluster/scale - scale up/down des workers
-router.post("/scale", async (req, res) => {
-  const desired = Number(req.body.replicas);
-  if (Number.isNaN(desired) || desired < 0) {
-    return res.status(400).json({ error: "invalid replicas count" });
-  }
-
-  const result = await scaleToReplicas(docker, workerServiceName, desired);
-
-  if (result.ok) {
-    return res.json({ workerReplicas: result.workerReplicas });
-  }
-  if (result.reason === "service_not_found") {
-    return res.status(404).json({ error: "worker service not found" });
-  }
-  if (result.reason === "not_swarm") {
-    return res.status(503).json({ error: "Docker is not in Swarm mode" });
-  }
-  console.error("Error scaling workers", result.error);
-  res.status(500).json({ error: "failed to scale workers" });
-});
 
 export default router;
 

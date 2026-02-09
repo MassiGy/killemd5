@@ -6,25 +6,16 @@
  * @param {number} desiredReplicas - Desired replica count
  * @returns {Promise<{ ok: boolean, workerReplicas?: number, reason?: string, error?: string }>}
  */
-export async function scaleToReplicas(docker, workerServiceName, desiredReplicas) {
+export async function scaleToReplicas(docker, workerServiceInfo, desiredReplicas) {
   try {
-    const services = await docker.listServices();
-    const serviceInfo = services.find(
-      (s) => s.Spec && s.Spec.Name === workerServiceName
-    );
-
-    if (!serviceInfo) {
-      return { ok: false, reason: "service_not_found" };
-    }
-
-    const service = docker.getService(serviceInfo.ID);
-    const spec = { ...serviceInfo.Spec };
+    const workerService = docker.getService(workerServiceInfo.ID);
+    const spec = { ...workerServiceInfo.Spec };
     spec.Mode = spec.Mode || {};
     spec.Mode.Replicated = spec.Mode.Replicated || {};
     spec.Mode.Replicated.Replicas = desiredReplicas;
 
-    await service.update({
-      version: serviceInfo.Version.Index,
+    await workerService.update({
+      version: workerServiceInfo.Version.Index,
       ...spec,
     });
 
