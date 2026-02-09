@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "test": "node tests/sample.test.js"
+    "test": "NODE_ENV=test node --experimental-test-coverage --test --test-coverage-include=src/**/*.js tests/**/*.test.js"
   },
   "dependencies": {
     "axios": "^1.7.9",
