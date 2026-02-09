@@ -1,6 +1,6 @@
 ## Projet Docker Swarm – Bruteforce MD5
 
-![coverage](https://www-apps.univ-lehavre.fr/forge/gm213204/killemd5/badges/main/coverage.svg?job=build-and-test)
+![coverage](https://www-apps.univ-lehavre.fr/forge/gm213204/killemd5/badges/master/coverage.svg?job=build-and-test)
 
 Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforcer des hash MD5 de manière scalable, ainsi qu’une application web pour piloter et monitorer le cluster.
 
