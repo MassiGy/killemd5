@@ -62,6 +62,31 @@ La stack crée un service Redis, un backend qui gère la file de jobs dans Redis
 
 ---
 
+### Intégration avec le tester de l’enseignant
+
+Le dépôt peut être testé automatiquement via l’image Docker `servuc/hash_extractor` fournie par l’enseignant :
+
+- **Proxy WebSocket** (`hash_proxy`) :
+  - Service Node.js (dossier `proxy/`) qui expose l’interface WebSocket attendue par `hash_extractor`.
+  - Il reçoit des commandes `search MD5_HASH BEGIN END`, les traduit en appels HTTP vers le backend et renvoie `found MD5_HASH PLAINTEXT` ou `notfound MD5_HASH ""` selon le résultat.
+- **Endpoints dédiés `/tester`** dans le backend :
+  - `POST /tester/search` : accepte `{ hash, begin, end }`, crée un job de bruteforce borné et renvoie `{ id }`.
+  - `GET /tester/job/:id` : renvoie un état normalisé du job, par exemple `{ status: "done", found: true, plaintext: "pina" }`.
+- **Worker range-aware** :
+  - Le worker lit éventuellement `begin` et `end` dans le job et ne considère que les candidats compris dans cet intervalle (selon l’ordre de génération des chaînes).
+
+Dans `infra/stack.yml`, deux services supplémentaires sont définis :
+
+- `hash_proxy` : connecté au backend sur le réseau `md5_net`.
+- `hash_checker` : conteneur `servuc/hash_extractor:1.0.0` lancé en mode `c`, configuré avec `MASTER_WS=ws://hash_proxy:3000` pour piloter automatiquement le cluster.
+
+Pour lancer un test de bout en bout localement :
+
+- `cd infra && docker stack deploy -c stack.yml md5-swarm`
+- Surveiller les logs des services `hash_proxy`, `hash_checker`, `api_backend` et `hash_worker` avec `docker service logs -f ...` pour voir le scénario se dérouler.
+
+---
+
 ### Tests & couverture
 
 - **Tests backend** :

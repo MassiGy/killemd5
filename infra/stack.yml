@@ -13,7 +13,7 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - DOCKER_SOCKET=/var/run/docker.sock
-      - WORKER_SERVICE_NAME=md5_hash_worker
+      - WORKER_SERVICE_NAME=md5-swarm_hash_worker
       # Scaler (auto-scale workers from queue size)
       - SCALER_ENABLED=true
       - SCALER_INTERVAL_MS=5000
@@ -44,6 +44,32 @@ services:
     image: redis:7-alpine
     networks:
       - md5_net
+
+  hash_proxy:
+    image: md5-swarm-proxy:latest
+    build:
+      context: ../proxy
+    depends_on:
+      - api_backend
+    environment:
+      - BACKEND_BASE_URL=http://api_backend:8080
+      - POLL_INTERVAL_MS=1000
+      - POLL_TIMEOUT_MS=300000
+    networks:
+      - md5_net
+
+  hash_checker:
+    image: servuc/hash_extractor:1.0.0
+    command: ["c"]
+    environment:
+      - MASTER_WS=ws://hash_proxy:3000
+    depends_on:
+      - hash_proxy
+    networks:
+      - md5_net
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/hash_output/:/app/output/
 
   frontend:
     image: md5-swarm-frontend:latest
