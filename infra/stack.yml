@@ -5,6 +5,9 @@ services:
     image: md5-swarm-backend:latest
     build:
       context: ../backend
+    depends_on:
+      - redis
+      - hash_worker
     ports:
       - "8080:8080"
     environment:
@@ -13,11 +16,11 @@ services:
       - WORKER_SERVICE_NAME=md5_hash_worker
       # Scaler (auto-scale workers from queue size)
       - SCALER_ENABLED=true
-      - SCALER_INTERVAL_MS=10000
+      - SCALER_INTERVAL_MS=5000
       - SCALER_MIN_REPLICAS=1
       - SCALER_MAX_REPLICAS=10
-      - SCALER_SCALE_UP_WHEN_JOBS_ABOVE=5
-      - SCALER_SCALE_DOWN_WHEN_JOBS_BELOW=3
+      - SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE=4
+      - SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW=1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
@@ -27,6 +30,8 @@ services:
     image: md5-swarm-worker:latest
     build:
       context: ../worker
+    depends_on:
+      - redis
     deploy:
       mode: replicated
       replicas: 2
@@ -44,6 +49,8 @@ services:
     image: md5-swarm-frontend:latest
     build:
       context: ../frontend
+    depends_on:
+      - api_backend
     ports:
       - "5173:80"
     environment:
