@@ -14,7 +14,7 @@ build-and-test:
   image: node:${NODE_VERSION}-alpine
   script:
     - cd backend && npm ci && npm test
-    - cd frontend && npm ci && npm run build
+    - cd ../frontend && npm ci && npm run build
   coverage: '/all files\s+\|\s+(\d+\.\d+)\s+\|/'
 
 # Build Docker images (runs after test stage passes)
