@@ -13,7 +13,7 @@ import {
 let intervalId = null;
 
 // this will evaluate the current load, and decide if we need to scale up or down
-async function evaluate(docker, redis) {
+export async function evaluate(docker, redis) {
   try {
     const [pendingCount, inProgressCount] = await Promise.all([
       redis.llen(REDIS_KEYS.JOBS_PENDING),

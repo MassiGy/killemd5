@@ -1,5 +1,7 @@
 ## Projet Docker Swarm – Bruteforce MD5
 
+![coverage](https://gitlab.com/your-group/your-project/badges/main/coverage.svg?job=build-and-test)
+
 Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforcer des hash MD5 de manière scalable, ainsi qu’une application web pour piloter et monitorer le cluster.
 
 ### Sous-projets
