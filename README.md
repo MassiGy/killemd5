@@ -4,6 +4,8 @@
 
 Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforcer des hash MD5 de manière scalable, ainsi qu’une application web pour piloter et monitorer le cluster.
 
+---
+
 ### Sous-projets
 
 - **backend** : API Node.js/Express pour gérer les jobs de bruteforce, l’état du cluster, et le scaling des workers.
@@ -12,10 +14,14 @@ Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforce
 - **infra** : configuration Docker Swarm (stack) et scripts éventuels.
 - **CI** : workflows d’intégration continue (fichier `.gitlab-ci.yml`).
 
+---
+
 ### Prérequis
 
 - Docker et Docker Swarm initialisé (`docker swarm init`).
 - Node.js (pour le développement local du backend et du frontend).
+
+---
 
 ### Auto-scaling
 
@@ -32,12 +38,52 @@ Variables d’environnement (optionnelles, sur le service `api_backend`) :
 | `SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE` | `4` | Scale up si (jobs en attente / workers) ≥ cette valeur. |
 | `SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW` | `1` | Scale down si (jobs en attente / workers) ≤ cette valeur (et aucun job en cours). |
 
-### Démarrage rapide (esquisse)
+---
 
-Les sections suivantes seront complétées au fur et à mesure de l’implémentation :
+### Déploiement via Docker Swarm (stack)
 
-- Lancement en mode développement (hors Swarm).
-- Déploiement de la stack Swarm.
-- Description des endpoints de l’API.
-- Explications sur l’interface web et le monitoring.
+1. Construire les images localement (ou via la CI) :
+   - `docker build -t md5-swarm-backend:latest ./backend`
+   - `docker build -t md5-swarm-worker:latest ./worker`
+   - `docker build -t md5-swarm-frontend:latest ./frontend`
+
+2. Initialiser Swarm si besoin :
+   - `docker swarm init`
+
+3. Déployer la stack :
+   - `cd infra`
+   - `docker stack deploy -c stack.yml md5-swarm`
+
+4. Accéder à l’application :
+   - Backend : `http://localhost:8080`
+   - Frontend (proxy Nginx dans le conteneur) : `http://localhost:5173`
+
+La stack crée un service Redis, un backend qui gère la file de jobs dans Redis, un worker scalable pour le bruteforce, et un frontend pour piloter le tout.
+
+---
+
+### Tests & couverture
+
+- **Tests backend** :
+  - `cd backend`
+  - `npm test`
+  - Les tests utilisent le runner intégré de Node.js (`node --test`) avec la collecte de couverture activée.
+
+- **CI GitLab** :
+  - Le job `build-and-test` dans `.gitlab-ci.yml` exécute les tests backend, le build frontend et extrait le pourcentage de couverture à partir du rapport de Node.
+  - Le badge en haut de ce README reflète la couverture de la branche par défaut.
+
+---
+
+### Licence
+
+Ce projet est distribué sous licence MIT. Voir le fichier `LICENSE.txt` pour plus de détails.
+
+---
+
+### À faire / améliorations possibles
+
+- Durcir la configuration de sécurité (CORS plus restrictif, `helmet`, etc.).
+- Ajouter davantage de tests (notamment sur le frontend).
+- Documenter en détail les endpoints de l’API et les scénarios d’utilisation côté UI.
 
