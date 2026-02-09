@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import hashRouter from "./routes/hash.js";
 import clusterRouter from "./routes/cluster.js";
+import testerRouter from "./routes/tester.js";
 import { startScaler } from "./services/scaler.js";
 import { PORT, SCALER_ENABLED } from "./config.js";
 
@@ -26,6 +27,7 @@ app.get("/health", (req, res) => {
 
 app.use("/hash", hashRouter);
 app.use("/cluster", clusterRouter);
+app.use("/tester", testerRouter);
 
 app.listen(PORT, () => {
   console.log(`Backend API listening on port ${PORT}`);

@@ -4,10 +4,11 @@ import crypto from "crypto";
 const redisUrl = process.env.REDIS_URL || "redis://redis:6379";
 const redis = new Redis(redisUrl);
 
-const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const charset =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const maxLength = Number(process.env.MAX_LENGTH || 4);
 
-async function bruteforce(hash) {
+async function bruteforce(hash, begin, end) {
   const start = Date.now();
 
 
@@ -41,6 +42,15 @@ async function bruteforce(hash) {
   }
 
   for (const candidate of generateStrings(maxLength)) {
+    if (begin && candidate < begin) {
+      continue;
+    }
+    if (end && candidate > end) {
+      // We cannot safely break here because the generator
+      // is not strictly ordered, but we can skip this value.
+      continue;
+    }
+
     const md5 = crypto.createHash("md5").update(candidate).digest("hex");
     if (md5 === hash) {
       const elapsedMs = Date.now() - start;
@@ -75,8 +85,8 @@ async function processJobs() {
       await redis.sadd("jobs:in_progress", job.id);
 
 
-      // solve the job hash
-      const result = await bruteforce(job.hash);
+      // solve the job hash (optionally within a BEGIN/END range)
+      const result = await bruteforce(job.hash, job.begin, job.end);
 
 
       // save the results
