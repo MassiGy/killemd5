@@ -354,7 +354,7 @@ function App() {
               </div>
               <div
                 style={{
-                  fontSize: "1rem",
+                  fontSize: "0.95rem",
                   color: "#555",
                   display: "flex",
                   alignItems: "center",
@@ -456,7 +456,8 @@ function App() {
               Télécharge deux fichiers : hashes (inputs) et résultats (outputs), un élément par ligne, même ordre.
             </span>
             {jobs.some((j) => !j.result) && (
-              <span style={{ fontSize: "1rem", color: "#888", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+              <span style={{ fontSize: "0.95rem", color: "#888", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                <br />
                 <span
                   style={{
                     width: "6px",
