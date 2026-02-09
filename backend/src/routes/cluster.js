@@ -1,5 +1,14 @@
 import express from "express";
-import { WORKER_SERVICE_NAME, REDIS_KEYS } from "../config.js";
+import {
+  WORKER_SERVICE_NAME,
+  REDIS_KEYS,
+  SCALER_ENABLED,
+  SCALER_INTERVAL_MS,
+  SCALER_MIN_REPLICAS,
+  SCALER_MAX_REPLICAS,
+  SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE,
+  SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW,
+} from "../config.js";
 import { docker, redis } from "../clients.js";
 
 const router = express.Router();
@@ -29,6 +38,14 @@ router.get("/state", async (req, res) => {
     res.json({
       pendingJobs: pendingCount,
       workerReplicas,
+      scaler: {
+        enabled: SCALER_ENABLED,
+        intervalMs: SCALER_INTERVAL_MS,
+        minReplicas: SCALER_MIN_REPLICAS,
+        maxReplicas: SCALER_MAX_REPLICAS,
+        scaleUpWhenJobsPerWorkerAbove: SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE,
+        scaleDownWhenJobsPerWorkerBelow: SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW,
+      },
     });
   } catch (err) {
     console.error("Error getting cluster state", err);

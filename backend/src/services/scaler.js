@@ -53,11 +53,12 @@ async function evaluate(docker, redis) {
 
     if (jobsPerWorker >= SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE) {
       desired = Math.min(SCALER_MAX_REPLICAS, current + 1);
-    } else if (
-      jobsPerWorker <= SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW &&
-      inProgressCount === 0
-    ) {
-      desired = Math.max(SCALER_MIN_REPLICAS, current - 1);
+    } else if (jobsPerWorker <= SCALER_SCALE_DOWN_WHEN_JOBS_PER_WORKER_BELOW) {
+      if (inProgressCount === 0) {
+        desired = Math.max(SCALER_MIN_REPLICAS, current - 1);
+      } else {
+        console.log(`Scaler: skipping scale-down (jobs in progress: ${inProgressCount}, pending: ${pendingCount})`);
+      }
     }
 
     if (desired === -1) return;

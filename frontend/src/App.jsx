@@ -239,16 +239,54 @@ function App() {
       <section style={{ marginBottom: "1.5rem" }}>
         <h2>État du cluster</h2>
         {clusterState ? (
-          <div style={{ display: "flex", gap: "2rem" }}>
-            <div>
-              <strong>Jobs en attente :</strong> {clusterState.pendingJobs}
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div style={{ display: "flex", gap: "2rem" }}>
+              <div>
+                <strong>Jobs en attente :</strong> {clusterState.pendingJobs}
+              </div>
+              <div>
+                <strong>Workers actifs :</strong> {clusterState.workerReplicas}
+              </div>
             </div>
-            <div>
-              <strong>Workers actifs :</strong> {clusterState.workerReplicas}
-            </div>
+            {clusterState.scaler && (
+              <div
+                style={{
+                  padding: "0.75rem 1rem",
+                  background: "#f5f5f5",
+                  borderRadius: "6px",
+                  border: "1px solid #e0e0e0",
+                }}
+              >
+                <strong style={{ display: "block", marginBottom: "0.5rem" }}>
+                  Config scaler
+                </strong>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                    gap: "0.5rem",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  <span>
+                    Etat: {clusterState.scaler.enabled ? "Activé" : "Désactivé"}
+                  </span>
+                  <span>Intervalle de scan: {clusterState.scaler.intervalMs / 1000}s</span>
+                  <span>
+                    Réplicas : {clusterState.scaler.minReplicas} – {clusterState.scaler.maxReplicas}
+                  </span>
+                  <span>
+                    Scale up si jobs/worker ≥ {clusterState.scaler.scaleUpWhenJobsPerWorkerAbove}
+                  </span>
+                  <span>
+                    Scale down si jobs/worker ≤ {clusterState.scaler.scaleDownWhenJobsPerWorkerBelow}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          <p>Chargement de l’état du cluster…</p>
+          <p>Chargement de l'état du cluster…</p>
         )}
       </section>
 

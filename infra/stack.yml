@@ -13,7 +13,7 @@ services:
       - WORKER_SERVICE_NAME=md5_hash_worker
       # Scaler (auto-scale workers from queue size)
       - SCALER_ENABLED=true
-      - SCALER_INTERVAL_MS=10000
+      - SCALER_INTERVAL_MS=5000
       - SCALER_MIN_REPLICAS=1
       - SCALER_MAX_REPLICAS=10
       - SCALER_SCALE_UP_WHEN_JOBS_PER_WORKER_ABOVE=4
