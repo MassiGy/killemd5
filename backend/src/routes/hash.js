@@ -7,9 +7,12 @@ const router = express.Router();
 
 // POST /hash/manual - queing the hash to be bruteforced by the worker
 router.post("/manual", async (req, res) => {
-  const { hash } = req.body;
+  const { hash, source } = req.body;
   if (!hash) {
     return res.status(400).json({ error: "hash is required" });
+  }
+  if (!source){
+    console.log("Received job with no source meta data. Setting source to unknown...");
   }
 
   const jobId = uuidv4();
@@ -23,6 +26,13 @@ router.post("/manual", async (req, res) => {
   // stuff, it is okey for critical stuff, but this is not !
   await redis.lpush(REDIS_KEYS.JOBS_PENDING, JSON.stringify(job));
   await redis.hset(REDIS_KEYS.JOBS_STATUS, jobId, JSON.stringify({ status: "queued" }));
+  await redis.hset(
+    REDIS_KEYS.JOBS_META,
+    jobId,
+    JSON.stringify({ hash, source: source ?? "unkown", createdAt: job.createdAt })
+  );
+  await redis.lpush(REDIS_KEYS.JOBS_RECENT, jobId);
+  await redis.ltrim(REDIS_KEYS.JOBS_RECENT, 0, 499);
 
   return res.status(202).json({ id: jobId });
 });

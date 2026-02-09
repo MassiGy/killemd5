@@ -53,6 +53,55 @@ router.get("/state", async (req, res) => {
   }
 });
 
+const JOBS_RECENT_LIMIT = 200;
+
+// GET /cluster/jobs - liste des jobs récents (avec source, statut, résultat)
+router.get("/jobs", async (req, res) => {
+  try {
+    const ids = await redis.lrange(
+      REDIS_KEYS.JOBS_RECENT,
+      0,
+      JOBS_RECENT_LIMIT - 1
+    );
+    const jobs = [];
+    for (const id of ids) {
+      const [rawMeta, rawStatus, rawResult] = await Promise.all([
+        redis.hget(REDIS_KEYS.JOBS_META, id),
+        redis.hget(REDIS_KEYS.JOBS_STATUS, id),
+        redis.hget(REDIS_KEYS.JOBS_RESULTS, id),
+      ]);
+      const meta = rawMeta ? JSON.parse(rawMeta) : null;
+      if (!meta) continue;
+      const hash = meta.hash;
+      const source = meta.source ?? "frontend";
+      let status = "queued";
+      let found;
+      let plaintext;
+      let elapsedMs;
+      if (rawResult) {
+        const result = JSON.parse(rawResult);
+        status = result.error ? "failed" : "done";
+        found = result.found;
+        plaintext = result.plaintext ?? null;
+        elapsedMs = result.elapsedMs;
+      } else if (rawStatus) {
+        const statusObj = JSON.parse(rawStatus);
+        status = statusObj.status ?? "queued";
+      }
+      const entry = { id, hash, source, status };
+      if (status === "done" || status === "failed") {
+        entry.found = found;
+        entry.plaintext = plaintext;
+        if (elapsedMs != null) entry.elapsedMs = elapsedMs;
+      }
+      jobs.push(entry);
+    }
+    res.json(jobs);
+  } catch (err) {
+    console.error("Error getting cluster jobs", err);
+    res.status(500).json({ error: "failed to get cluster jobs" });
+  }
+});
 
 export default router;
 

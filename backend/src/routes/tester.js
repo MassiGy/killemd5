@@ -44,6 +44,13 @@ router.post("/search", async (req, res) => {
     jobId,
     JSON.stringify({ status: "queued" })
   );
+  await redis.hset(
+    REDIS_KEYS.JOBS_META,
+    jobId,
+    JSON.stringify({ hash, source: "tester", createdAt: job.createdAt })
+  );
+  await redis.lpush(REDIS_KEYS.JOBS_RECENT, jobId);
+  await redis.ltrim(REDIS_KEYS.JOBS_RECENT, 0, 499);
 
   return res.status(202).json({ id: jobId });
 });

@@ -55,12 +55,12 @@ function App() {
     if (!hashInput) return;
     setSendingHash(true);
     try {
-      const data = await apiRequest("/hash/manual", {
+      await apiRequest("/hash/manual", {
         method: "POST",
-        body: JSON.stringify({ hash: hashInput }),
+        body: JSON.stringify({ hash: hashInput, source: "frontend" }),
       });
-      setJobs((prev) => [...prev, { id: data.id, hash: hashInput }]);
       setHashInput("");
+      // Jobs list is refreshed by GET /cluster/jobs poll
     } catch (e) {
       console.error(e);
       alert("Erreur lors de l'envoi du hash");
@@ -70,42 +70,31 @@ function App() {
   };
 
   useEffect(() => {
-    const poll = async () => {
-      // We use a functional update to peek at the latest jobs without 
-      // needing jobs in the dependency array
-      setJobs(currentJobs => {
-        const pendingJobs = currentJobs.filter(j => !j.result);
-        
-        // If nothing to poll, return existing state to avoid re-render
-        if (pendingJobs.length === 0) return currentJobs;
-  
-        // Trigger the API calls
-        Promise.all(
-          currentJobs.map(async (job) => {
-
-            // if the job obj already has a result key
-            // then skip
-            if (job.result) return job;
-
-            // otherwise, request the backend
-            try {
-              const res = await apiRequest(`/hash/${job.id}`);
-              return res.status === "queued" ? job : { ...job, result: res };
-            } catch {
-              return job;
-            }
-          })
-        ).then(updatedResults => {
-          // Only update if something actually changed to prevent infinite loops
-          setJobs(updatedResults);
-        });
-  
-        return currentJobs; // Return current state while waiting for Promise
-      });
-    };
-  
-    const pollId = setInterval(poll, 2000);
-    return () => clearInterval(pollId);
+    async function pollJobs() {
+      try {
+        const data = await apiRequest("/cluster/jobs");
+        setJobs(
+          data.map((j) => ({
+            id: j.id,
+            hash: j.hash,
+            source: j.source ?? "frontend",
+            result:
+              j.status === "done" || j.status === "failed"
+                ? {
+                    found: j.found,
+                    plaintext: j.plaintext ?? null,
+                    elapsedMs: j.elapsedMs,
+                  }
+                : undefined,
+          }))
+        );
+      } catch (e) {
+        console.error("cluster jobs error", e);
+      }
+    }
+    pollJobs();
+    const pollJobsId = setInterval(pollJobs, CLUSTER_POLL_INTERVAL_MS);
+    return () => clearInterval(pollJobsId);
   }, []);
 
   useEffect(() => {
@@ -148,11 +137,11 @@ function App() {
       const hash = CryptoJS.MD5(randomText).toString(CryptoJS.enc.Hex);
 
       try {
-        const res = await apiRequest("/hash/manual", {
+        await apiRequest("/hash/manual", {
           method: "POST",
           body: JSON.stringify({ hash }),
         });
-        setJobs((prev) => [...prev, { id: res.id, hash }]);
+        // Jobs list is refreshed by GET /cluster/jobs poll
       } catch (e) {
         console.error("auto send error", e);
       }
@@ -180,7 +169,7 @@ function App() {
     const outputsContent = jobs
       .map((j) => {
         if (!j.result) return "PENDING";
-        return j.result.found ? j.result.plaintext : "NOT_FOUND";
+        return j.result.found ? (j.result.plaintext ?? "") : "NOT_FOUND";
       })
       .join("\n");
     const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "");
@@ -482,6 +471,7 @@ function App() {
                 <tr style={{ background: "#f0f0f0" }}>
                   <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>ID</th>
                   <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Hash</th>
+                  <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Source</th>
                   <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Statut</th>
                   <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Plaintext</th>
                   <th style={{ textAlign: "left", padding: "0.5rem 0.75rem", borderBottom: "1px solid #e0e0e0" }}>Temps (ms)</th>
@@ -489,9 +479,30 @@ function App() {
               </thead>
               <tbody>
                 {jobs.map((job) => (
-                  <tr key={job.id} style={{ background: job.result ? "#fff" : "#fefce8" }}>
+                  <tr
+                    key={job.id}
+                    style={{
+                      background: job.result ? "#fff" : "#fefce8",
+                      borderLeft: job.source === "tester" ? "3px solid #ea580c" : "3px solid #2563eb",
+                    }}
+                  >
                     <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>{job.id.slice(0, 8)}…</td>
                     <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee", fontFamily: "monospace", fontSize: "0.9rem" }}>{job.hash}</td>
+                    <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>
+                      <span
+                        style={{
+                          display: "inline-block",
+                          padding: "0.2rem 0.5rem",
+                          borderRadius: "4px",
+                          fontSize: "0.85rem",
+                          fontWeight: 500,
+                          background: job.source === "tester" ? "#ffedd5" : "#dbeafe",
+                          color: job.source === "tester" ? "#9a3412" : "#1e40af",
+                        }}
+                      >
+                        {job.source === "tester" ? "Tester" : "Frontend"}
+                      </span>
+                    </td>
                     <td style={{ padding: "0.4rem 0.75rem", borderBottom: "1px solid #eee" }}>
                       {job.result
                         ? job.result.found
