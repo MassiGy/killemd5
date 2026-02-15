@@ -26,6 +26,7 @@ export function cacheHashOrNext(options = {}) {
     const parsed = JSON.parse(cached);
     if (useCacheOnlyWhenFound && !parsed.found) return next();
 
+    console.log("Cache : using the cached record: ", {hash, ...parsed});
     const source = typeof getSource === "function" ? getSource(req) : getSource;
     const jobId = uuidv4();
     const now = Date.now();
@@ -34,7 +35,7 @@ export function cacheHashOrNext(options = {}) {
       hash,
       found: parsed.found,
       plaintext: parsed.plaintext ?? null,
-      elapsedMs: parsed.elapsedMs ?? 0,
+      elapsedMs: 0,   // this way we know that it was read from cache
       completedAt: now,
     };
     await redis.hset(REDIS_KEYS.JOBS_RESULTS, jobId, JSON.stringify(resultPayload));
