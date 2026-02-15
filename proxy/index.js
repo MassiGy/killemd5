@@ -31,7 +31,7 @@ async function submitJobTester(hash, begin, end) {
   const res = await fetch(`${BACKEND_BASE_URL}/tester/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ hash, begin, end }),
+    body: JSON.stringify({ hash, begin, end, source:"tester" }),
   });
 
   if (!res.ok) {
