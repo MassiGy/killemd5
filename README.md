@@ -8,7 +8,7 @@ Ce dépôt contient une petite infrastructure Docker Swarm capable de bruteforce
 
 ### Sous-projets
 
-- **backend** : API Node.js/Express pour gérer les jobs de bruteforce, l’état du cluster, et le scaling des workers.
+- **backend** : API Node.js/Express pour gérer les jobs de bruteforce, le **cache des hash** (Redis), l’état du cluster et le scaling des workers.
 - **worker** : service de bruteforce MD5 (conteneurs réplicables dans le Swarm).
 - **frontend** : application React permettant d’envoyer des hash, choisir les modes *gentil/normal/agressif* et visualiser l’état du cluster.
 - **infra** : configuration Docker Swarm (stack) et scripts éventuels.
@@ -44,8 +44,19 @@ flowchart LR
   Proxy -->|"HTTP :8080"| Backend
 ```
 
-- **Flux utilisateur (UI)** : le frontend envoie des hash au backend (`POST /hash/manual`), qui les met en file dans Redis. Les workers consomment la file, bruteforcent et écrivent les résultats dans Redis ; le backend lit l’état et les résultats (`GET /hash/:id`). Le scaler (dans le backend) ajuste le nombre de réplicas du service `hash_worker` en fonction de la charge.
-- **Flux tester** : le conteneur `hash_checker` (image enseignante) se connecte en WebSocket au `hash_proxy`. Il envoie `search MD5_HASH BEGIN END`. Le proxy appelle `POST /tester/search` puis poll `GET /tester/job/:id`, et renvoie `found` ou `notfound` au checker.
+**Flux utilisateur (UI)** : 
+* Le frontend envoie des hash au backend (`POST /hash/manual`). 
+* Le backend vérifie d’abord le **cache des hash** (`jobs:cache`) ; en cas de hit, il crée un job « synthétique » et renvoie immédiatement `202 { id }` sans mettre en file. Sinon, le job est mis en file Redis. 
+* Les workers consomment la file, bruteforcent, écrivent les résultats et mettent à jour le cache
+* Le frontend récupère la liste des jobs via `GET /cluster/jobs`. 
+* Le scaler ajuste le nombre de réplicas du service `hash_worker` en fonction de la charge.
+
+**Flux tester** : 
+* Le conteneur `hash_checker` se connecte en WebSocket au `hash_proxy`.
+* Il envoie `search MD5_HASH BEGIN END`. 
+* Le proxy appelle `POST /tester/search`. 
+* Le backend applique le même middleware de cache, mais n’utilise le cache que si le résultat en cache est **trouvé** (`found: true`), afin de garantir la cohérence des plages `begin`/`end`. Sinon, le job est mis en file. 
+* Le proxy poll `GET /tester/job/:id` et renvoie `found` ou `notfound` au checker.
 
 #### Flux de traitement d’un job (utilisateur ou tester)
 
@@ -57,17 +68,23 @@ sequenceDiagram
   participant Worker as hash_worker
 
   Client->>Backend: POST /hash/manual ou POST /tester/search
-  Backend->>Redis: LPUSH jobs:pending, HSET jobs:status
-  Backend-->>Client: 202 { id }
-  Worker->>Redis: BRPOP jobs:pending
-  Worker->>Redis: SADD jobs:in_progress
-  Worker->>Worker: bruteforce (optionnellement entre begin/end)
-  Worker->>Redis: HSET jobs:results, jobs:status
-  Worker->>Redis: SREM jobs:in_progress
+  Backend->>Redis: HGET jobs:cache (middleware cache)
+  alt Cache hit (selon règles frontend/tester)
+    Backend->>Redis: HSET jobs:results, jobs:status, jobs:meta, LPUSH jobs:recent
+    Backend-->>Client: 202 { id }
+  else Pas de cache
+    Backend->>Redis: LPUSH jobs:pending, HSET jobs:status, jobs:meta, LPUSH jobs:recent
+    Backend-->>Client: 202 { id }
+    Worker->>Redis: BRPOP jobs:pending
+    Worker->>Redis: SADD jobs:in_progress
+    Worker->>Worker: bruteforce (optionnellement entre begin/end)
+    Worker->>Redis: HSET jobs:results, jobs:status, jobs:cache
+    Worker->>Redis: SREM jobs:in_progress
+  end
   loop Polling
-    Client->>Backend: GET /hash/:id ou GET /tester/job/:id
-    Backend->>Redis: HGET jobs:results ou jobs:status
-    Backend-->>Client: résultat ou statut
+    Client->>Backend: GET /cluster/jobs ou GET /tester/job/:id
+    Backend->>Redis: HGET jobs:meta, jobs:status, jobs:results
+    Backend-->>Client: liste jobs ou résultat
   end
 ```
 
@@ -90,6 +107,18 @@ flowchart LR
   Backend -->|"found / notfound"| Proxy
   Proxy -->|"found HASH PLAINTEXT"| Checker
 ```
+
+#### Cache des hash
+
+Pour éviter de re-bruteforcer un même hash déjà traité, un **cache** est géré dans Redis.
+
+- **Clé Redis** : `jobs:cache` (hash Redis : clé = hash MD5, valeur = JSON `{ found, plaintext, elapsedMs }`).
+- **Lecture (backend)** : un middleware Express `cacheHashOrNext` est appliqué à `POST /hash/manual` et `POST /tester/search`. Avant toute mise en file, il vérifie si le hash est présent dans `jobs:cache`. En cas de hit :
+  - **Frontend** : tout résultat en cache (trouvé ou non) est réutilisé ; le backend crée un job « synthétique » (résultat, statut, métadonnées, liste des jobs récents) et renvoie `202 { id }` sans toucher à la file.
+  - **Tester** : le cache n’est utilisé que si le résultat en cache a `found === true`, afin de ne pas renvoyer « non trouvé » pour une plage `begin`/`end` différente.
+- **Écriture (worker)** : après chaque bruteforce réussi, le worker écrit dans `jobs:cache` le résultat (trouvé ou non) associé au hash, pour les soumissions futures.
+
+Le worker ne consulte pas le cache : toute décision de cache est prise côté backend à la soumission.
 
 ---
 

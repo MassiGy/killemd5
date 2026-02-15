@@ -1,4 +1,3 @@
-* add a cache of the already computed hashes, using redis since we already integrated it in the backend.
 * review the code, simplify and simplify! 
 
 
