@@ -13,7 +13,7 @@ docker build -t md5-swarm-proxy:latest ./proxy
 echo "[*] Vérification du mode Swarm..."
 if ! docker info 2>/dev/null | grep -q "Swarm: active"; then
   echo "[*] Swarm non initialisé, exécution de 'docker swarm init'..."
-  docker swarm init --advertise-addr 10.67.138.118
+  docker swarm init --advertise-addr 10.193.26.118
 else
   echo "[*] Swarm déjà actif."
 fi

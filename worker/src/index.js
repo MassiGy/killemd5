@@ -3,6 +3,7 @@ import crypto from "crypto";
 
 const redisUrl = process.env.REDIS_URL || "redis://redis:6379";
 const redis = new Redis(redisUrl);
+const JOBS_CACHE = "jobs:cache";
 
 const charset =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -19,17 +20,17 @@ async function bruteforce(hash, begin, end) {
   // allows us to satisfy our need without pre-computing 
   // all the possible words before hand which requires 
   // much more memory to store them all!
-  
+
   // If you draw the execution path of this generator 
   // function, you'll see that the recursive calls generate
   // the words in a tree like fashion.
   function* generateStrings(maxLen, prefix = "") {
     // base case
-    if (prefix.length === maxLen){
+    if (prefix.length === maxLen) {
       yield prefix;
       return;
     };
-    
+
     // yield current state/word
     if (prefix.length > 0) {
       yield prefix;
@@ -66,13 +67,13 @@ async function bruteforce(hash, begin, end) {
 // this is our main function of the woker
 async function processJobs() {
   let job;
-  
+
   while (true) {
-   
+
     job = null;
-   
+
     try {
-      
+
       // poll a pending job from the queue
       const res = await redis.brpop("jobs:pending", 0);
       if (!res) continue;
@@ -108,17 +109,28 @@ async function processJobs() {
         JSON.stringify({ status: "done" })
       );
 
+      // cache result by hash for future lookups
+      await redis.hset(
+        JOBS_CACHE,
+        job.hash,
+        JSON.stringify({
+          found: result.found,
+          plaintext: result.plaintext ?? null,
+          elapsedMs: result.elapsedMs,
+        })
+      );
+
       // unregister the job id from the in_progress
       // so now worker goes idle, which is important 
       // info for the scaler
       await redis.srem("jobs:in_progress", job.id);
 
       console.log(`Job ${job.id} processed, found=${result.found}`);
-    
-    
+
+
     } catch (err) {
       console.error("Worker error:", err);
-      
+
 
       // check if the error occured after the job polling
       // if that is true, then job should not be undefined
@@ -148,7 +160,7 @@ async function processJobs() {
         // do not forget to remove if from the in_progress queue
         await redis.srem("jobs:in_progress", job.id);
       }
-      
+
       console.log(`Job ${job?.id ?? "?"} failed (error)`);
     }
   }
