@@ -11,6 +11,8 @@ export const REDIS_KEYS = {
   JOBS_RESULTS: "jobs:results",
   JOBS_STATUS: "jobs:status",
   JOBS_IN_PROGRESS: "jobs:in_progress",
+  JOBS_META: "jobs:meta",
+  JOBS_RECENT: "jobs:recent",
 };
 
 // Docker

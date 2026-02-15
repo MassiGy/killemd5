@@ -35,6 +35,12 @@ export const redis = isTest
       async scard() {
         return 0;
       },
+      async ltrim() {
+        return "OK";
+      },
+      async lrange() {
+        return [];
+      },
     }
   : new Redis(REDIS_URL);
 
