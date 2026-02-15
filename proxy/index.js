@@ -10,7 +10,7 @@ async function submitJobLegacy(hash) {
   const res = await fetch(`${BACKEND_BASE_URL}/hash/manual`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ hash }),
+    body: JSON.stringify({ hash, source: "tester"}),
   });
 
   if (!res.ok) {
