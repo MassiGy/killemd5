@@ -9,7 +9,7 @@
     "test": "NODE_ENV=test node --experimental-test-coverage --test --test-coverage-include=src/**/*.js tests/**/*.test.js"
   },
   "dependencies": {
-    "axios": "^1.7.9",
+    "axios": "^1.15.0",
     "cors": "^2.8.6",
     "dockerode": "^4.0.2",
     "express": "^4.21.2",
